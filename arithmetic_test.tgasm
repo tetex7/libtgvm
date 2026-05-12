@@ -1,0 +1,20 @@
+A = 10
+B = 20
+X = A + B
+Y = X * 2
+Z = Y / 4
+W = Z - 5
+
+start:
+    mov ihp, X
+    mov ihp, Y
+    mov ihp, Z
+    mov ihp, str_end - str
+    jmp start + 23
+    mov r1, 
+
+str:
+    .string "test"
+str_end:
+
+

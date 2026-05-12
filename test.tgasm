@@ -1,0 +1,17 @@
+.org 0
+start:
+    mov ihp, interrupt_handler
+    mov a0, string
+    mov a1, end_string - string
+    call print
+interrupt_handler:
+    endvm
+
+print:
+    mov sys, 0
+    vmctl
+    ret
+
+string:
+    .string "test"
+end_string:
