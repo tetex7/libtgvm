@@ -60,6 +60,8 @@ namespace libtgvm::vm
 
         void doNxStackChk() const;
 
+        bool doKlimChk(virtual_address_t address, register_t klim) const;
+
     public:
         void vmInterrupt(
             virtual_address_t ihp,

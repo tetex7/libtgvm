@@ -33,7 +33,7 @@ namespace libtgvm::tgasm
 
     constexpr img_magic_t tgimg_good_magic = {'\x7F', 'T', 'G', 'I', 'M', 'G'};
 
-    struct TgImageHeader
+    struct TGVM_NO_IMPLICIT_PADDING TgImageHeader
     {
 
         img_magic_t magic; // '\x7F', 'T', 'G', 'I', 'M', 'G'

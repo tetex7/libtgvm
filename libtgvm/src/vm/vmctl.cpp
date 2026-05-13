@@ -62,14 +62,32 @@ namespace libtgvm::vm
         std::println("{}",ss);
 
 
-        thisCore.getCoreRegisters().rt0 = strLen;
+
+        thisCore.getCoreRegisters().rt0 = ss.size();
+        //std::println("{} {}",ss.size(), static_cast<register_t>(thisCore.getCoreRegisters().rt0));
+        return true;
+    }
+
+    bool vmctl_reg_print(VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction)
+    {
+        working_word_t reg = thisCore.getCoreRegisters().a0;
+
+        std::string ss = std::format("{0}", reg);
+
+        std::println("{}",ss);
+
+
+
+        thisCore.getCoreRegisters().rt0 = ss.size();
+        //std::println("{} {}",ss.size(), static_cast<register_t>(thisCore.getCoreRegisters().rt0));
         return true;
     }
 
 
     enum class VmctlNub : working_word_t
     {
-        PRINT
+        PRINT,
+        PRINT_REG
     };
 
     bool vmctl_inst(VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction)
@@ -79,6 +97,8 @@ namespace libtgvm::vm
         {
         case VmctlNub::PRINT:
                 return vmctl_print(processor, thisCore, instruction);
+        case VmctlNub::PRINT_REG:
+                return vmctl_reg_print(processor, thisCore, instruction);
         default:
                 break;
         }

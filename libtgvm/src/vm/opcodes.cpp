@@ -156,6 +156,38 @@ namespace libtgvm::vm
         return true;
     }
 
+    static bool call_inst(VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction)
+    {
+        thisCore.getCoreRegisterStash().push(thisCore.getCoreRegisters());
+        thisCore.getReturnStack().push(thisCore.getCoreRegisters().ip);
+        thisCore.getCoreRegisters().lr = thisCore.getReturnStack().top();
+        //std::println("call");
+        return jmp_inst(processor, thisCore, instruction);
+    }
+
+    static bool ret_inst(VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction)
+    {
+        if (!thisCore.getCoreRegisterStash().empty())
+        {
+            for (std::size_t i = 0; i < thisCore.getCoreRegisters().gregisters.size(); i++)
+            {
+                thisCore.getCoreRegisters().gregisters[i] = thisCore.getCoreRegisterStash().top().gregisters[i];
+            }
+            thisCore.getCoreRegisterStash().pop();
+        }
+        else if (thisCore.getCoreRegisterStash().empty())
+            return false;
+
+        thisCore.getCoreRegisters().ip = thisCore.getReturnStack().top();
+        thisCore.getReturnStack().pop();
+        if (!thisCore.getReturnStack().empty())
+        {
+            thisCore.getCoreRegisters().lr = thisCore.getReturnStack().top();
+        }
+        //std::println("ret");
+        return true;
+    }
+
     std::unordered_map<opcode_description_t, std::function<vm_opcode_backed_callback_rf>> opcodes = {
         {
             {
@@ -183,46 +215,101 @@ namespace libtgvm::vm
         {
             {
                 0x1,
-                0x41, // jmp imm
+                0x41, // jmp
             },
             &jmp_inst
+        },
+        {
+            {
+                0x1,
+                0x42, // jeq
+            },
+            [](VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction) -> bool {
+                if (thisCore.getCoreRegisters().isCpuFlagSet(cpu_flags::Z))
+                {
+                    jmp_inst(processor, thisCore, instruction);
+                }
+                return true;
+            }
+        },
+        {
+                {
+                    0x1,
+                    0x43, // jnq
+                },
+                [](VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction) -> bool {
+                    if (!thisCore.getCoreRegisters().isCpuFlagSet(cpu_flags::Z))
+                    {
+                        jmp_inst(processor, thisCore, instruction);
+                    }
+                    return true;
+                }
         },
         {
             {
                 0x01,
                 0x0151, // call imm
             },
-            [](VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction) -> bool {
-                thisCore.getCoreRegisterStash().push(thisCore.getCoreRegisters());
-                thisCore.getReturnStack().push(thisCore.getCoreRegisters().ip);
-                thisCore.getCoreRegisters().lr = thisCore.getReturnStack().top();
-                //std::println("call");
-                return jmp_inst(processor, thisCore, instruction);
-            }
+            call_inst
         },
         {
             {
                 0x01,
                 0x0152, // ret
             },
+            ret_inst
+        },
+        {
+            {
+                0x01,
+                0x1151, // calleq
+            },
             [](VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction) -> bool {
-                if (!thisCore.getCoreRegisterStash().empty())
+                if (thisCore.getCoreRegisters().isCpuFlagSet(cpu_flags::Z))
                 {
-                    thisCore.getCoreRegisters() = thisCore.getCoreRegisterStash().top();
-                    thisCore.getCoreRegisterStash().pop();
+                    call_inst(processor, thisCore, instruction);
                 }
-                else if (thisCore.getCoreRegisterStash().empty())
-                    return false;
-
-                thisCore.getCoreRegisters().ip = thisCore.getReturnStack().top();
-                thisCore.getReturnStack().pop();
-                if (!thisCore.getReturnStack().empty())
-                {
-                    thisCore.getCoreRegisters().lr = thisCore.getReturnStack().top();
-                }
-                //std::println("ret");
                 return true;
             }
+        },
+        {
+            {
+                0x01,
+                0x1152, // reteq
+            },
+            [](VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction) -> bool {
+                if (thisCore.getCoreRegisters().isCpuFlagSet(cpu_flags::Z))
+                {
+                    ret_inst(processor, thisCore, instruction);
+                }
+                return true;
+            }
+        },
+        {
+                {
+                    0x01,
+                    0x2151, // callnq
+                },
+                [](VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction) -> bool {
+                    if (!thisCore.getCoreRegisters().isCpuFlagSet(cpu_flags::Z))
+                    {
+                        call_inst(processor, thisCore, instruction);
+                    }
+                    return true;
+                }
+        },
+        {
+                {
+                    0x01,
+                    0x2152, // retnq
+                },
+                [](VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction) -> bool {
+                    if (!thisCore.getCoreRegisters().isCpuFlagSet(cpu_flags::Z))
+                    {
+                        ret_inst(processor, thisCore, instruction);
+                    }
+                    return true;
+                }
         },
         {
             {
@@ -244,10 +331,40 @@ namespace libtgvm::vm
         },
         {
             {
+                0x64,
+                0x2 // ld.64
+            },
+            &load_inst
+        },
+        {
+            {
                 1,
                 UINT16_MAX,
             },
             &vmctl_inst
+        },
+        {
+            {
+                0x1,
+                0x798
+            },
+            [](VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction) -> bool {
+                working_word_t a = get_reg_value(processor, thisCore, instruction.desc.register_modified0, instruction.immediate0);
+                working_word_t b = instruction.desc.register_modified0 != processor_register_opcode_mods::IMM ?
+                get_reg_value(processor, thisCore, instruction.desc.register_modified1, instruction.immediate0)
+                :  get_reg_value(processor, thisCore, instruction.desc.register_modified1, instruction.immediate1);
+                //std::println("({} == {}) = {}", a, b, a == b);
+                if (a == b)
+                {
+                    thisCore.getCoreRegisters().setCpuFlag(cpu_flags::Z);
+                }
+                else
+                {
+                    thisCore.getCoreRegisters().clearCpuFlag(cpu_flags::Z);
+                }
+
+                return true;
+            },
         }
     };
 }

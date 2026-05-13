@@ -1,17 +1,49 @@
+#define X 0xFFFFFFA
+
 .org 0
 start:
     mov ihp, interrupt_handler
+
+    mov sys, 1
+    ld64 a0, test_word
+    call print_reg
+
     mov a0, string
-    mov a1, end_string - string
+    mov a1, string_len
+    call print
+
+    cmp string_len+1, rt0
+    jnq l1
+
+    jmp interrupt_handler
+l1:
+    mov a0, string+1
+    mov a1, string_len-1
     call print
 interrupt_handler:
     endvm
 
-print:
-    mov sys, 0
+VMCTL_PRINT = 0 ;The control number for printing null terminated strings
+VMCTL_REG_PRINT = 1
+
+print_reg:
+    mov sys, VMCTL_REG_PRINT
     vmctl
     ret
 
+print:
+    mov sys, VMCTL_PRINT
+    vmctl
+    ret
+
+.align23
 string:
     .string "test"
 end_string:
+string_len = end_string - string
+
+
+.align23
+test_word:
+    .working_word 4454444
+.align23

@@ -74,7 +74,8 @@ namespace libtgvm::vm
                 register_t rt4; // MIPS style return Register4
                 register_t rt5; // MIPS style return Register5
             };
-            register_t rt_registers[6];  // Array index general return registers
+            //We might as well use modern C++ arrays they're the same in RAM
+            std::array<register_t, 6> rt_registers;  // Array index general return registers
         };
 
         union TGVM_NO_IMPLICIT_PADDING
@@ -88,7 +89,7 @@ namespace libtgvm::vm
                 register_t a4; // MIPS style Argument Register4
                 register_t a5; // MIPS style Argument Register5
             };
-            register_t aregisters[6];  // Array index general Argument registers
+            std::array<register_t, 6> aregisters;  // Array index general Argument registers
         };
         //End of MIPS style registers
 
@@ -112,7 +113,7 @@ namespace libtgvm::vm
                 register_t r13;        // General purpose register13
                 register_t r14;        // General purpose register14
             };
-            register_t gregisters[15];  // Array index general purpose registers
+            std::array<register_t, 16> gregisters;  // Array index general purpose registers
         };
 
         register_t sys;        // A Register for syscall/interrupt numbers

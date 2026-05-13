@@ -50,6 +50,8 @@ struct Token {
     uint64_t num_value;
 };
 
+using SymbolMap = std::map<std::string, uint64_t>;
+
 class TGVM_PUB_API_OPEN Assembler
 {
 public:
@@ -64,6 +66,19 @@ public:
      */
     bool assemble(const std::string& source, std::vector<uint8_t>& output);
 
+    [[nodiscard]] SymbolMap getSymbolMap() const;
+
+    [[nodiscard]] std::string mkSymbolFile() const;
+
+    static constexpr std::size_t alignTo23(const std::size_t size)
+    {
+        return  (((size + 22) / 23) * 23);
+    }
+    static constexpr std::size_t alignTo23BytesToAlignment(const std::size_t size)
+    {
+        return alignTo23(size) - size;
+    }
+
 private:
     bool allowFileUsage;
 
@@ -71,7 +86,7 @@ private:
 
     std::map<std::string, Opcode> mnemonics;
     std::map<std::string, vm::processor_register_opcode_mods> registers;
-    std::map<std::string, uint64_t> symbols;
+    SymbolMap symbols;
     std::size_t current_address;
     bool in_pass1 = false;
 

@@ -38,6 +38,16 @@ namespace libtgvm::vm
             throw VirtualInterruptException("Instruction pointer is within stack bounds", ProcessorFaults::NX_VIOLATION);
     }
 
+    bool VirtualCore::doKlimChk(virtual_address_t address, register_t klim) const
+    {
+        if (!this->getCoreRegisters().isPrivilegeFlagSet(privilege_flags::P) &&
+            klim >= address
+        )
+        {
+            return false;
+        }
+        return true;
+    }
     void VirtualCore::vmInterrupt(
         virtual_address_t ihp,
         register_t sysNumber,
@@ -256,7 +266,7 @@ namespace libtgvm::vm
     void VirtualProcessor::run()
     {
         _cores[_main_core_id].getCoreState().store(VirtualCoreState::RUNNING);
-        _cores[_main_core_id].run(*this);
+        _cores.at(_main_core_id).run(*this);
         for (auto& [_, core] : _cores)
         {
             core.getCoreState().store(VirtualCoreState::HALTED);

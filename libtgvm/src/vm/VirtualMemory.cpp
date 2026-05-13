@@ -53,6 +53,7 @@ namespace libtgvm::vm
     void VirtualMemory::writeInProgramImg(const tgasm::TgImageFile& img)
     {
         lock_type_t lock(_memory_lock);
+        _memory_buff.resize(img.getData().size());
         std::memcpy(_memory_buff.data(), img.getData().data(), img.getData().size());
     }
 

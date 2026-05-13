@@ -59,8 +59,8 @@ configure_file(
 )
 
 add_subdirectory(libtgvm)
-add_subdirectory(tgasm)
 add_subdirectory(rttest)
+add_subdirectory(tgasm)
 
 #if (NOT TGVM_CONFIG_NO_TESTING_SUITE)
 #    message(STATUS "Loading Gtesting Component")

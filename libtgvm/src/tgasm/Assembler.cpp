@@ -59,7 +59,21 @@ void Assembler::init_mappings() {
     mnemonics["ret"] = {0x01, 0x0152};
     mnemonics["endvm"] = {0x00, 0x0000};
     mnemonics["vmctl"] = {1, UINT16_MAX};
-    mnemonics["mov"] = {0x64, 0x488}; // Currently only mov ihp, imm is in opcodes.cpp, but we can generalize
+
+
+    mnemonics["mov"] = {0x64, 0x488};
+    mnemonics["ld64"] = {0x64, 0x2};
+
+    //Conditional operations
+    mnemonics["cmp"] = {0x1, 0x798};
+    mnemonics["jeq"] = {0x01, 0x0042};
+    mnemonics["jnq"] = {0x1,0x43};
+    mnemonics["calleq"] = {0x1, 0x1151};
+    mnemonics["reteq"] =  {0x1, 0x1152};
+    mnemonics["callnq"] = {0x1, 0x2151};
+    mnemonics["retnq"] =  {0x1, 0x2152};
+
+
 }
 
 std::vector<Token> Assembler::tokenize(const std::string& source) {
@@ -219,6 +233,21 @@ bool Assembler::assemble(const std::string& source, std::vector<uint8_t>& output
     in_pass1 = false;
     current_address = 0;
     return pass2(tokens, output);
+}
+
+SymbolMap Assembler::getSymbolMap() const
+{
+    return symbols;
+}
+
+std::string Assembler::mkSymbolFile() const
+{
+    std::string s;
+    for (const auto& [name, value] : symbols)
+    {
+        s.append(std::format("{} = 0x{:X}\n", name, value));
+    }
+    return s;
 }
 
 std::uint64_t Assembler::parse_primary(const std::vector<Token>& tokens, std::size_t& i)
@@ -390,11 +419,22 @@ bool Assembler::pass1(const std::vector<Token>& tokens) {
                         throw AssemblerDiagnosticErrorException("Expected string literal after ." + directive);
                     }
                 }
+                else if (directive == "align23")
+                {
+                    i++;
+                    current_address += alignTo23BytesToAlignment(current_address);
+                }
                 else if (directive == "byte")
                 {
                     i++;
                     evaluate_expression(tokens, i);
                     current_address++;
+                }
+                else if (directive == "wword" || directive == "working_word" || directive == "vm_word" || directive == "qword")
+                {
+                    i++;
+                    evaluate_expression(tokens, i);
+                    current_address+=sizeof(vm::working_word_t);
                 }
                 else if (directive == "zero") {
                     i++;
@@ -503,7 +543,17 @@ bool Assembler::pass2(const std::vector<Token>& tokens, std::vector<uint8_t>& ou
                         output.push_back(0);
                         current_address++;
                     }
-                } else if (directive == "string" || directive == "ascii")
+                }
+                else if (directive == "align23")
+                {
+                    i++;
+                    uint64_t count = alignTo23BytesToAlignment(current_address);
+                    for (uint64_t z = 0; z < count; ++z) {
+                        output.push_back(0);
+                        current_address++;
+                    }
+                }
+                else if (directive == "string" || directive == "ascii")
                 {
                     bool null_terminated = (directive == "string");
                     i++;
@@ -532,6 +582,17 @@ bool Assembler::pass2(const std::vector<Token>& tokens, std::vector<uint8_t>& ou
                     }
                     output.push_back(static_cast<uint8_t>(val));
                     current_address++;
+                }
+                else if (directive == "wword" || directive == "working_word" || directive == "vm_word" || directive == "qword")
+                {
+                    i++;
+                    vm::working_word_t val = evaluate_expression(tokens, i);
+                    if (val > UINT64_MAX)
+                    {
+                        throw AssemblerDiagnosticErrorException("working word value out of range: " + std::to_string(val));
+                    }
+                    for (int b = 0; b < 8; ++b) output.push_back((val >> (b * 8)) & 0xFF);
+                    current_address+=sizeof(vm::working_word_t);
                 }
                 else if (directive == "zero")
                 {
