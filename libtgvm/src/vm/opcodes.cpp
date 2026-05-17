@@ -28,6 +28,7 @@
 
 namespace libtgvm::vm
 {
+    bool corectl_inst(VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction);
     bool vmctl_inst(VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction);
 
     working_word_t get_reg_value(VirtualProcessor& processor, VirtualCore& core, processor_register_opcode_mods reg, working_word_t imm)
@@ -92,19 +93,50 @@ namespace libtgvm::vm
                 case processor_register_opcode_mods::IHP: processor.getGlobalRegisters().ihp = val; break;
                 case processor_register_opcode_mods::KLIM: processor.getGlobalRegisters().klim = val; break;
                 case processor_register_opcode_mods::PRIVILEGE_FLAGS: regs.privilege_flags = static_cast<flag8b_t>(val); break;
-                default: break;
+                case processor_register_opcode_mods::RB1: [[fallthrough]];
+                case processor_register_opcode_mods::HLEV: [[fallthrough]];
+                case processor_register_opcode_mods::CEV: [[fallthrough]];
+                case processor_register_opcode_mods::CORE_ID: [[fallthrough]];
+                default: throw VirtualHardwareInterruptException("Invalid register write", ProcessorFaults::REGISTER_ACCESS_VIOLATION);
             }
         }
     }
 
-    static bool load_inst(VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction)
+
+
+    static bool load64_inst(VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction)
     {
         auto dest = instruction.desc.register_modified0;
         auto src_addr_reg = instruction.desc.register_modified1;
         auto addr = get_reg_value(processor, thisCore, src_addr_reg, instruction.immediate0);
+        working_word_t val = 0;
 
-        auto val = processor.getVirtualMemoryController().readNumberAtAddress<working_word_t>(addr);
+        if (instruction.desc.opcode.prefix == 0x64)
+        {
+            val = processor.getVirtualMemoryController().readNumberAtAddress<working_word_t>(addr);
+        }
+        else if (instruction.desc.opcode.prefix == 0x8)
+        {
+            val = processor.getVirtualMemoryController().readNumberAtAddress<byte_t>(addr);
+        }
         set_reg_value(processor, thisCore, dest, val);
+        return true;
+    }
+
+    static bool store64_inst(VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction)
+    {
+        auto dest = instruction.desc.register_modified0;
+        auto src = instruction.desc.register_modified1;
+
+        if (dest != processor_register_opcode_mods::IMM)
+        {
+            return false;
+        }
+
+        virtual_address_t dest_addr = get_reg_value(processor, thisCore, dest, instruction.immediate0);
+        auto src_val = get_reg_value(processor, thisCore, src, instruction.immediate1);
+        processor.getVirtualMemoryController().writeNumberAtAddress(dest_addr, src_val);
+
         return true;
     }
 
@@ -114,6 +146,34 @@ namespace libtgvm::vm
         auto src = instruction.desc.register_modified1;
         auto val = get_reg_value(processor, thisCore, src, instruction.immediate0);
         set_reg_value(processor, thisCore, dest, val);
+        return true;
+    }
+
+    static bool push_inst(VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction)
+    {
+        if (thisCore.getCoreRegisters().sep == thisCore.getCoreRegisters().sidxp)
+        {
+            throw VirtualHardwareInterruptException(std::format("sep(0x{:X}) == sidxp(0x{:X})", static_cast<register_t>(thisCore.getCoreRegisters().sep), static_cast<register_t>(thisCore.getCoreRegisters().sidxp)), ProcessorFaults::STACK_ACCESS_VIOLATION);
+        }
+        auto helper = VirtualReadWriteIncrementMemoryHelper(processor.getVirtualMemoryController(), thisCore.getCoreRegisters().sidxp);
+        helper.writeNumberAtIp(get_reg_value(processor, thisCore, instruction.desc.register_modified0, instruction.immediate0));
+        return true;
+    }
+
+    static bool pop_inst(VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction)
+    {
+        if (instruction.desc.register_modified0 == processor_register_opcode_mods::IMM)
+        {
+            return false;
+        }
+        if (thisCore.getCoreRegisters().sbp == thisCore.getCoreRegisters().sidxp)
+        {
+            throw VirtualHardwareInterruptException(std::format("sbp(0x{:X}) == sidxp(0x{:X})", static_cast<register_t>(thisCore.getCoreRegisters().sbp), static_cast<register_t>(thisCore.getCoreRegisters().sidxp)), ProcessorFaults::STACK_ACCESS_VIOLATION);
+        }
+        thisCore.getCoreRegisters().sidxp -= sizeof(working_word_t);
+
+        set_reg_value(processor, thisCore, instruction.desc.register_modified0, processor.getVirtualMemoryController().readNumberAtAddress<working_word_t>(thisCore.getCoreRegisters().sidxp));
+        processor.getVirtualMemoryController().writeNumberAtAddress<working_word_t>(thisCore.getCoreRegisters().sidxp, 0);
         return true;
     }
 
@@ -188,6 +248,30 @@ namespace libtgvm::vm
         return true;
     }
 
+    static bool cmp_call_eq_inst(VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction)
+    {
+        if (instruction.desc.register_modified0 == processor_register_opcode_mods::IMM)
+        {
+            return false;
+        }
+        working_word_t a = get_reg_value(processor, thisCore, instruction.desc.register_modified0, 0);
+        working_word_t b = get_reg_value(processor, thisCore, instruction.desc.register_modified1, instruction.immediate0);
+        virtual_address_t address = get_reg_value(processor, thisCore, instruction.desc.register_modified2, instruction.immediate1);
+
+        if (a == b)
+        {
+            call_inst(processor, thisCore, {
+                .desc = {
+
+                    instruction.desc.opcode,
+                    processor_register_opcode_mods::IMM,
+                },
+                .immediate0 = address,
+            });
+        }
+        return true;
+    }
+
     std::unordered_map<opcode_description_t, std::function<vm_opcode_backed_callback_rf>> opcodes = {
         {
             {
@@ -196,6 +280,86 @@ namespace libtgvm::vm
             },
             [](VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction) -> bool {
                 thisCore.getCoreRegisters().ip = 0x444455656; // Blow up to see if it works
+                return true;
+            }
+        },
+        {
+            {
+                0x64,
+                0x40, // add64
+            },
+            [](VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction) -> bool {
+                if (instruction.desc.register_modified0 == processor_register_opcode_mods::IMM)
+                {
+                    return false;
+                }
+
+                working_word_t a = get_reg_value(processor, thisCore, instruction.desc.register_modified1, instruction.immediate0);
+                working_word_t b = instruction.desc.register_modified2 != processor_register_opcode_mods::IMM ?
+                get_reg_value(processor, thisCore, instruction.desc.register_modified2, instruction.immediate0)
+                :  get_reg_value(processor, thisCore, instruction.desc.register_modified2, instruction.immediate1);
+
+                set_reg_value(processor, thisCore, instruction.desc.register_modified0, a + b);
+                return true;
+            }
+        },
+        {
+                {
+                    0x64,
+                    0x41, // sub64
+                },
+                [](VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction) -> bool {
+                    if (instruction.desc.register_modified0 == processor_register_opcode_mods::IMM)
+                    {
+                        return false;
+                    }
+
+                    working_word_t a = get_reg_value(processor, thisCore, instruction.desc.register_modified1, instruction.immediate0);
+                    working_word_t b = instruction.desc.register_modified2 != processor_register_opcode_mods::IMM ?
+                    get_reg_value(processor, thisCore, instruction.desc.register_modified2, instruction.immediate0)
+                    :  get_reg_value(processor, thisCore, instruction.desc.register_modified2, instruction.immediate1);
+
+                    set_reg_value(processor, thisCore, instruction.desc.register_modified0, a - b);
+                    return true;
+                }
+        },
+        {
+            {
+                0x64,
+                0x42, // mul64
+            },
+            [](VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction) -> bool {
+                if (instruction.desc.register_modified0 == processor_register_opcode_mods::IMM)
+                {
+                    return false;
+                }
+
+                working_word_t a = get_reg_value(processor, thisCore, instruction.desc.register_modified1, instruction.immediate0);
+                working_word_t b = instruction.desc.register_modified2 != processor_register_opcode_mods::IMM ?
+                get_reg_value(processor, thisCore, instruction.desc.register_modified2, instruction.immediate0)
+                :  get_reg_value(processor, thisCore, instruction.desc.register_modified2, instruction.immediate1);
+
+                set_reg_value(processor, thisCore, instruction.desc.register_modified0, a * b);
+                return true;
+            }
+        },
+        {
+            {
+                0x64,
+                0x43, // div64
+            },
+            [](VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction) -> bool {
+                if (instruction.desc.register_modified0 == processor_register_opcode_mods::IMM)
+                {
+                    return false;
+                }
+
+                working_word_t a = get_reg_value(processor, thisCore, instruction.desc.register_modified1, instruction.immediate0);
+                working_word_t b = instruction.desc.register_modified2 != processor_register_opcode_mods::IMM ?
+                get_reg_value(processor, thisCore, instruction.desc.register_modified2, instruction.immediate0)
+                :  get_reg_value(processor, thisCore, instruction.desc.register_modified2, instruction.immediate1);
+
+                set_reg_value(processor, thisCore, instruction.desc.register_modified0, a / b);
                 return true;
             }
         },
@@ -227,7 +391,7 @@ namespace libtgvm::vm
             [](VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction) -> bool {
                 if (thisCore.getCoreRegisters().isCpuFlagSet(cpu_flags::Z))
                 {
-                    jmp_inst(processor, thisCore, instruction);
+                    return jmp_inst(processor, thisCore, instruction);
                 }
                 return true;
             }
@@ -240,7 +404,7 @@ namespace libtgvm::vm
                 [](VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction) -> bool {
                     if (!thisCore.getCoreRegisters().isCpuFlagSet(cpu_flags::Z))
                     {
-                        jmp_inst(processor, thisCore, instruction);
+                        return jmp_inst(processor, thisCore, instruction);
                     }
                     return true;
                 }
@@ -267,7 +431,7 @@ namespace libtgvm::vm
             [](VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction) -> bool {
                 if (thisCore.getCoreRegisters().isCpuFlagSet(cpu_flags::Z))
                 {
-                    call_inst(processor, thisCore, instruction);
+                    return call_inst(processor, thisCore, instruction);
                 }
                 return true;
             }
@@ -280,7 +444,7 @@ namespace libtgvm::vm
             [](VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction) -> bool {
                 if (thisCore.getCoreRegisters().isCpuFlagSet(cpu_flags::Z))
                 {
-                    ret_inst(processor, thisCore, instruction);
+                    return ret_inst(processor, thisCore, instruction);
                 }
                 return true;
             }
@@ -293,7 +457,7 @@ namespace libtgvm::vm
                 [](VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction) -> bool {
                     if (!thisCore.getCoreRegisters().isCpuFlagSet(cpu_flags::Z))
                     {
-                        call_inst(processor, thisCore, instruction);
+                        return call_inst(processor, thisCore, instruction);
                     }
                     return true;
                 }
@@ -306,7 +470,7 @@ namespace libtgvm::vm
                 [](VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction) -> bool {
                     if (!thisCore.getCoreRegisters().isCpuFlagSet(cpu_flags::Z))
                     {
-                        ret_inst(processor, thisCore, instruction);
+                        return ret_inst(processor, thisCore, instruction);
                     }
                     return true;
                 }
@@ -332,21 +496,42 @@ namespace libtgvm::vm
         {
             {
                 0x64,
-                0x2 // ld.64
+                0x2 // ld64
             },
-            &load_inst
+            &load64_inst
+        },
+        {
+            {
+                0x8,
+                0x2
+            },
+            &load64_inst
+        },
+        {
+            {
+                0x64,
+                0x3 // st64
+            },
+            &store64_inst
         },
         {
             {
                 1,
-                UINT16_MAX,
+                UINT16_MAX, //corectl
             },
             &vmctl_inst
         },
         {
             {
+                1,
+                UINT16_MAX-1, // corectl
+            },
+            &corectl_inst
+        },
+        {
+            {
                 0x1,
-                0x798
+                0x798 // cmp
             },
             [](VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction) -> bool {
                 working_word_t a = get_reg_value(processor, thisCore, instruction.desc.register_modified0, instruction.immediate0);
@@ -365,6 +550,20 @@ namespace libtgvm::vm
 
                 return true;
             },
+        },
+        {
+            {
+                0x64,
+                0x20 //push
+            },
+            push_inst
+        },
+        {
+            {
+                0x64,
+                0x21 // pop
+            },
+            pop_inst
         }
     };
 }

@@ -34,8 +34,8 @@ namespace libtgvm::vm
     void VirtualCore::doNxStackChk() const
     {
         if (this->_core_registers.sbp == 0 || this->_core_registers.sep == 0) return;
-        if (this->_core_registers.ip <= this->_core_registers.sbp && this->_core_registers.ip >= this->_core_registers.sep)
-            throw VirtualInterruptException("Instruction pointer is within stack bounds", ProcessorFaults::NX_VIOLATION);
+        if (this->_core_registers.ip <= this->_core_registers.sep && this->_core_registers.ip >= this->_core_registers.sbp)
+            throw VirtualHardwareInterruptException("Instruction pointer is within stack bounds", ProcessorFaults::NX_VIOLATION);
     }
 
     bool VirtualCore::doKlimChk(virtual_address_t address, register_t klim) const
@@ -81,7 +81,6 @@ namespace libtgvm::vm
             lock_type_t lock(_core_lock);
             try
             {
-                //std::println("{}", this->getCoreRegisters().ip);
                 if (this->_core_registers.isPrivilegeFlagSet(privilege_flags::N))
                     doNxStackChk();
 
@@ -108,14 +107,14 @@ namespace libtgvm::vm
                 };
 
                 if (!thisProcessor._opcodes.contains(instruction.desc.opcode))
-                    throw VirtualInterruptException(
+                    throw VirtualHardwareInterruptException(
                         std::format("Malformed instruction: prefix:0x{:X} opcode:0x{:X}", static_cast<byte_t>(instruction.desc.opcode.prefix), static_cast<std::uint16_t>(instruction.desc.opcode.opcode)),
                         ProcessorFaults::MALFORMED_INSTRUCTION
                     );
 
                 if (!thisProcessor._opcodes[instruction.desc.opcode](thisProcessor, *this, instruction))
                 {
-                    throw VirtualInterruptException("Instruction failed execution", ProcessorFaults::UNKNOWN);
+                    throw VirtualHardwareInterruptException("Instruction failed execution", ProcessorFaults::UNKNOWN);
                 }
             }
             catch (VirtualMachineException& ex)
@@ -127,15 +126,40 @@ namespace libtgvm::vm
 
                 if (auto* exception = dynamic_cast<VirtualInterruptException*>(&ex); exception != nullptr)
                 {
-                    std::println("exception occurred in core({}) (ip=0x{:X}) Triggering interrupt(ihp=0x{:X}, sys={})\n\twhat(): {}", this->_core_registers.core_id, this->_core_registers.ip, thisProcessor._global_registers.ihp, exception->getIntNum(), exception->what());
-                    vmInterrupt(
-                        thisProcessor.getGlobalRegisters().ihp,
-                        exception->getIntNum()
-                    );
+                    if (const auto* interrupt = dynamic_cast<VirtualHardwareInterruptException*>(exception); interrupt != nullptr)
+                    {
+                        std::println("exception occurred in core({}) (ip=0x{:X}) Triggering interrupt(ihp=0x{:X}, sys={})\n\twhat(): {}", this->_core_registers.core_id, this->_core_registers.ip, thisProcessor._global_registers.ihp, interrupt->getIntNum(), interrupt->what());
+                        if (this->getCoreRegisters().isCpuFlagSet(cpu_flags::I))
+                        {
+                            vmInterrupt(
+                                thisProcessor.getGlobalRegisters().ihp,
+                                exception->getIntNum()
+                            );
+                        }
+                        else
+                        {
+                            this->getCoreRegisters().hlev = exception->getIntNum();
+                        }
+                    }
+                    // ReSharper disable once CppDeclarationHidesLocal
+                    else if (auto* interrupt = dynamic_cast<VirtualSoftwareInterruptException*>(exception); interrupt != nullptr)
+                    {
+                        if (this->getCoreRegisters().isCpuFlagSet(cpu_flags::I))
+                        {
+                            vmInterrupt(
+                                thisProcessor.getGlobalRegisters().ihp,
+                                exception->getIntNum()
+                            );
+                        }
+                        else
+                        {
+                            this->getCoreRegisters().lev = exception->getIntNum();
+                        }
+                    }
+                    return;
                 }
-
-                throw;
-                //std::exit(0);
+                //Let's degrade it down to a runtime exception
+                throw std::runtime_error(ex.what());
             }
         }
     }
@@ -219,7 +243,8 @@ namespace libtgvm::vm
         _cores[_main_core_id].getCoreRegisters().cev = 0;
         _cores[_main_core_id].getCoreRegisters().ip = 0;
         _cores[_main_core_id].getCoreRegisters().setPrivilegeFlag(privilege_flags::P);
-        _cores[_main_core_id].getCoreRegisters().setCpuFlag(cpu_flags::I);
+        _cores[_main_core_id].getCoreRegisters().setPrivilegeFlag(privilege_flags::N);
+        _cores.at(_main_core_id).getCoreRegisters().setCpuFlag(cpu_flags::I);
         _cores[_main_core_id].getCoreRegisters().core_id = _main_core_id;
         _cores[_main_core_id].getCoreState() = VirtualCoreState::SUSPENDED;
     }
@@ -247,6 +272,10 @@ namespace libtgvm::vm
 
         _cores[this_cid].getCoreRegisters().ip = entryPoint;
         _cores[this_cid].getCoreRegisters().cev = entryPoint;
+        _cores[this_cid].getCoreRegisters().setPrivilegeFlag(privilege_flags::P);
+        _cores[this_cid].getCoreRegisters().setCpuFlag(cpu_flags::I);
+        _cores[this_cid].getCoreRegisters().setPrivilegeFlag(privilege_flags::N);
+        _cores[this_cid].getCoreRegisters().core_id = this_cid;
 
         if (forkFrom.has_value() && _cores.contains(forkFrom.value()))
         {

@@ -30,6 +30,13 @@ namespace libtgvm::vm
         return _intNum;
     }
 
+    VirtualSoftwareInterruptException::VirtualSoftwareInterruptException(const std::string& msg,
+        register_t intNum) noexcept
+    : VirtualInterruptException(msg, intNum){}
+
+    VirtualHardwareInterruptException::VirtualHardwareInterruptException(const std::string& msg,
+        register_t intNum) noexcept
+    : VirtualInterruptException(msg, intNum){}
     /*core_registers_t VirtualInterruptException::getCoreReg() const
     {
         return _coreReg;

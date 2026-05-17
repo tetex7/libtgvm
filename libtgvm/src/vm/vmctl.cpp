@@ -32,6 +32,14 @@ namespace libtgvm::vm
     working_word_t get_reg_value(VirtualProcessor& processor, VirtualCore& core, processor_register_opcode_mods reg, working_word_t imm);
     void set_reg_value(VirtualProcessor& processor, VirtualCore& core, processor_register_opcode_mods reg, working_word_t val);
 
+    bool vmctl_new_core(VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction)
+    {
+        virtual_address_t ptr = thisCore.getCoreRegisters().a0;
+
+        thisCore.getCoreRegisters().rt0 = processor.mkNewCore(ptr).getCoreRegisters().cev;
+        return true;
+    }
+
     bool vmctl_print(VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction)
     {
         virtual_address_t strPtr = thisCore.getCoreRegisters().a0;

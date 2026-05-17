@@ -60,9 +60,27 @@ void Assembler::init_mappings() {
     mnemonics["endvm"] = {0x00, 0x0000};
     mnemonics["vmctl"] = {1, UINT16_MAX};
 
+    mnemonics["pop"] = {0x64, 0x21};
+    mnemonics["push"] = {0x64, 0x20};
+
+    mnemonics["add64"] = {0x64, 0x40};
+    mnemonics["sub64"] = {0x64, 0x41};
+    mnemonics["mul64"] = {0x64, 0x42};
+    mnemonics["div64"] = {0x64, 0x43};
+
+    mnemonics["add"] = {0x64, 0x40};
+    mnemonics["sub"] = {0x64, 0x41};
+    mnemonics["mul"] = {0x64, 0x42};
+    mnemonics["div"] = {0x64, 0x43};
+    mnemonics["ld"] = {0x64, 0x2};
+    mnemonics["st"] = {0x64, 0x3};
+
 
     mnemonics["mov"] = {0x64, 0x488};
     mnemonics["ld64"] = {0x64, 0x2};
+    mnemonics["st64"] = {0x64, 0x3};
+
+    mnemonics["ld8"] = {0x8, 0x2};
 
     //Conditional operations
     mnemonics["cmp"] = {0x1, 0x798};
@@ -424,7 +442,7 @@ bool Assembler::pass1(const std::vector<Token>& tokens) {
                     i++;
                     current_address += alignTo23BytesToAlignment(current_address);
                 }
-                else if (directive == "byte")
+                else if (directive == "byte" || directive == "db")
                 {
                     i++;
                     evaluate_expression(tokens, i);
@@ -572,7 +590,7 @@ bool Assembler::pass2(const std::vector<Token>& tokens, std::vector<uint8_t>& ou
                         throw AssemblerDiagnosticErrorException("Expected string literal after ." + directive);
                     }
                 }
-                else if (directive == "byte")
+                else if (directive == "byte" || directive == "db")
                 {
                     i++;
                     uint64_t val = evaluate_expression(tokens, i);

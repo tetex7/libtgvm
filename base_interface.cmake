@@ -25,7 +25,7 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 target_compile_options(base_interface INTERFACE ${DEBUG_FLAGS} -g -Wall -Werror -fno-strict-aliasing -fvisibility=hidden -Wno-unused-parameter -Wno-unused-variable -Wno-unused-function)
 target_compile_options(base_interface INTERFACE $<$<COMPILE_LANGUAGE:C>:-std=c99>)
-target_compile_options(base_interface INTERFACE $<$<COMPILE_LANGUAGE:CXX>:-std=c++23>)
+target_compile_options(base_interface INTERFACE $<$<COMPILE_LANGUAGE:CXX>:-std=c++26>)
 target_include_directories(base_interface INTERFACE ${CMAKE_CURRENT_BINARY_DIR}/include)
 #include_directories(${CMAKE_CURRENT_BINARY_DIR}/include)
 

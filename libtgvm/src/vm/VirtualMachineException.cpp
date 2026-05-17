@@ -27,4 +27,6 @@ namespace libtgvm::vm
 
     VirtualVmEndException::VirtualVmEndException(const std::string& message)
     : VirtualMachineException(message) {}
+
+    
 }

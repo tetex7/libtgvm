@@ -35,21 +35,39 @@ namespace libtgvm::vm
         constexpr register_t MEMORY_ACCESS_VIOLATION = 3;
         constexpr register_t MALFORMED_INSTRUCTION = 4;
         constexpr register_t VMCTL_ERROR = 5;
+        constexpr register_t STACK_ACCESS_VIOLATION = 6;
+        constexpr register_t REGISTER_ACCESS_VIOLATION = 7;
     }
 
-    class TGVM_PUB_API_OPEN VirtualInterruptException final : public VirtualMachineException
+    class TGVM_PUB_API_OPEN VirtualInterruptException : public VirtualMachineException
     {
     private:
         const register_t _intNum;
         //const core_registers_t _coreReg;
-    public:
+    protected:
         explicit VirtualInterruptException(const std::string& msg, register_t intNum) noexcept;
-
+    public:
 
         [[nodiscard]] register_t getIntNum() const;
         //[[nodiscard]] core_registers_t getCoreReg() const;
 
         ~VirtualInterruptException() override = default;
+    };
+
+    class TGVM_PUB_API_OPEN VirtualSoftwareInterruptException final : public VirtualInterruptException
+    {
+    public:
+        explicit VirtualSoftwareInterruptException(const std::string& msg, register_t intNum) noexcept;
+
+        ~VirtualSoftwareInterruptException() override = default;
+    };
+
+    class TGVM_PUB_API_OPEN VirtualHardwareInterruptException final : public VirtualInterruptException
+    {
+    public:
+        explicit VirtualHardwareInterruptException(const std::string& msg, register_t intNum) noexcept;
+
+        ~VirtualHardwareInterruptException() override = default;
     };
 }
 

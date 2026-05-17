@@ -1,30 +1,28 @@
-#define X 0xFFFFFFA
-
 .org 0
-start:
+_start:
     mov ihp, interrupt_handler
 
-    mov sys, 1
-    ld64 a0, test_word
-    call print_reg
+    // Let's set up the stack
+    mov sbp, stack_start
+    mov sep, stack_end
+    mov sidxp, stack_start
 
-    mov a0, string
-    mov a1, string_len
-    call print
+    call main
 
-    cmp string_len+1, rt0
-    jnq l1
+    exit: // This is intentional so it can have the same address
+    interrupt_handler:
+        endvm
 
-    jmp interrupt_handler
-l1:
-    mov a0, string+1
-    mov a1, string_len-1
-    call print
-interrupt_handler:
-    endvm
+stack_start:
+    .zero 8*10
+stack_end:
+.align23
 
-VMCTL_PRINT = 0 ;The control number for printing null terminated strings
-VMCTL_REG_PRINT = 1
+
+;The control number for printing null terminated strings
+#define VMCTL_PRINT 0
+
+#define VMCTL_REG_PRINT 1
 
 print_reg:
     mov sys, VMCTL_REG_PRINT
@@ -36,6 +34,53 @@ print:
     vmctl
     ret
 
+
+// Assembler doesn't like what it expands to so this is a work in progress
+#define PRINT(str_ptr, str_len) \
+    mov a0, str_ptr \
+    mov a1, str_len \
+    call print
+
+#undef VMCTL_PRINT
+#undef VMCTL_REG_PRINT
+.zero 8
+
+.align23
+main:
+
+    // Let's test the stack
+    push 0xABC
+    pop r4
+    push 0xFBC
+
+    ld64 a0, test_word
+    //mul64 a0, 4, 4
+    call print_reg
+
+    add64 r0, 4, 4
+    st64 test_word, r0
+    ld64 a0, test_word
+    call print_reg
+
+    mov a0, string
+    mov a1, string_len
+    call print
+
+    cmp string_len+1, rt0
+    jnq l1
+
+    ld8 a0, test_byte
+    call print_reg
+
+    ret
+l1:
+    mov a0, string+1
+    mov a1, string_len-1
+    call print
+    ret
+
+
+
 .align23
 string:
     .string "test"
@@ -46,4 +91,7 @@ string_len = end_string - string
 .align23
 test_word:
     .working_word 4454444
+.align23
+test_byte:
+    .db 44
 .align23

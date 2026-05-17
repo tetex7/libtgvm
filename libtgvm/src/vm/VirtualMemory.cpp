@@ -42,7 +42,7 @@ namespace libtgvm::vm
     {
         lock_type_t lock(_memory_lock);
         if(offset + span.size() > _memory_buff.size())
-            throw VirtualInterruptException(
+            throw VirtualHardwareInterruptException(
                 std::format("Virtual memory: write {:#x} bytes at {:#x} out of bounds (memsize={:#x})",
                             span.size(), offset, _memory_buff.size()),
                 ProcessorFaults::MEMORY_ACCESS_VIOLATION
@@ -73,7 +73,7 @@ namespace libtgvm::vm
     {
         lock_type_t lock(_memory_lock);
         if (address >= _memory_buff.size())
-            throw VirtualInterruptException(
+            throw VirtualHardwareInterruptException(
                 std::format("Virtual memory: write byte at {:#x} out of bounds (memsize={:#x})",
                 address, _memory_buff.size()),
                 ProcessorFaults::MEMORY_ACCESS_VIOLATION
@@ -122,7 +122,7 @@ namespace libtgvm::vm
 
     void VirtualMemory::throwOutOfBounds(virtual_address_t addr, size_t size, size_t memSize)
     {
-        throw VirtualInterruptException(std::format(
+        throw VirtualHardwareInterruptException(std::format(
             "Virtual memory: access {:#x} bytes at {:#x} out of bounds (memsize={:#x})",
             size, addr, memSize
         ), ProcessorFaults::MEMORY_ACCESS_VIOLATION);

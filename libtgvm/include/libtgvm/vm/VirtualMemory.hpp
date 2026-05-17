@@ -33,9 +33,9 @@
 
 namespace libtgvm::vm
 {
-    class TGVM_PUB_API_OPEN VirtualMemory final
+    class TGVM_PUB_API_OPEN VirtualMemory
     {
-    private: //types
+    protected: //types
         using mutex_type_t = std::recursive_mutex;
         using lock_type_t = std::lock_guard<mutex_type_t>;
     public: //endianss
@@ -68,7 +68,7 @@ namespace libtgvm::vm
     private:
         std::vector<byte_t> _memory_buff;
         mutable mutex_type_t _memory_lock;
-
+    protected:
         [[noreturn]] static void throwOutOfBounds(virtual_address_t addr, size_t size, size_t memSize);
     public:
         explicit VirtualMemory(std::size_t sizeInBytes);
@@ -80,7 +80,7 @@ namespace libtgvm::vm
         {
             lock_type_t lock(_memory_lock);
             if (address + N > _memory_buff.size())
-                throw VirtualInterruptException(
+                throw VirtualHardwareInterruptException(
                     std::format("Virtual memory: read {:#x} bytes at {:#x} out of bounds (memsize={:#x})",
                                 N, address, _memory_buff.size()),
                     ProcessorFaults::MEMORY_ACCESS_VIOLATION
@@ -112,7 +112,7 @@ namespace libtgvm::vm
         {
             lock_type_t lock(_memory_lock);
             if (address + N > _memory_buff.size())
-                throw VirtualInterruptException(
+                throw VirtualHardwareInterruptException(
                     std::format("Virtual memory: write {:#x} bytes at {:#x} out of bounds (memsize={:#x})",
                                 N, address, _memory_buff.size()),
                     ProcessorFaults::MEMORY_ACCESS_VIOLATION
@@ -126,7 +126,7 @@ namespace libtgvm::vm
         {
             lock_type_t lock(_memory_lock);
             if (offset + N > _memory_buff.size())
-                throw VirtualInterruptException(
+                throw VirtualHardwareInterruptException(
                     std::format("Virtual memory: write {:#x} bytes at {:#x} out of bounds (memsize={:#x})",
                                 N, offset, _memory_buff.size()),
                     ProcessorFaults::MEMORY_ACCESS_VIOLATION
@@ -168,6 +168,8 @@ namespace libtgvm::vm
 
         bool isRangeValid(virtual_address_t addr, size_t size) const;
         bool isValidAddress(virtual_address_t address) const;
+
+        virtual ~VirtualMemory() = default;
     };
 
     class TGVM_PUB_API_OPEN VirtualReadWriteIncrementMemoryHelper final

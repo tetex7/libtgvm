@@ -29,9 +29,10 @@ namespace libtgvm::vm
 {
     class TGVM_PUB_API_OPEN VirtualMachineException : public std::runtime_error
     {
-    public:
+    //public:
+    protected:
         explicit VirtualMachineException(const std::string& message);
-
+    public:
         ~VirtualMachineException() override = default;
     };
 

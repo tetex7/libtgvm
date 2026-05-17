@@ -72,9 +72,10 @@ int rt_main(int argc, const char **argv)
 
     libtgvm::tgasm::TgImageFile file = libtgvm::tgasm::TgImageFile(argv[1]);
     processor.getVirtualMemoryController().writeInProgramImg(file);
-    processor.getVirtualMemoryController().dumpToBin("./tyy.bin");
+
     //std::println("{}", processor.getMainCore().getCoreRegisters().ip);
     processor.run();
+    processor.getVirtualMemoryController().dumpToBin("./tyy.bin");
     return 0;
 }
 
