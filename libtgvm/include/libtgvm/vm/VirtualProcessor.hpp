@@ -24,6 +24,7 @@
 #include <libtgvm/vm_registers.hpp>
 #include <libtgvm/vm/VirtualMemory.hpp>
 #include <libtgvm/vm/VirtualInterruptException.hpp>
+#include <libtgvm/vm/VirtualCoreLocalStorage.hpp>
 #include <array>
 #include <stack>
 #include <atomic>
@@ -56,6 +57,7 @@ namespace libtgvm::vm
         mutable mutex_type_t _core_lock;
         std::optional<std::thread> _core_thread;
         AtomicVirtualCoreState _core_state;
+        VirtualCoreLocalStorage _core_local_storage;
         std::stack<core_registers_t> _core_register_stash;
 
         void doNxStackChk() const;
@@ -72,6 +74,8 @@ namespace libtgvm::vm
             register_t a4 = 0,
             register_t a5 = 0
         );
+
+
 
         void changeCoreState(VirtualCoreState state);
 
@@ -90,6 +94,9 @@ namespace libtgvm::vm
         VirtualCoreState getCoreState() const;
 
         std::stack<core_registers_t>& getCoreRegisterStash();
+
+        VirtualCoreLocalStorage& getVirtualCoreLocalStorage() const;
+        VirtualCoreLocalStorage& getVirtualCoreLocalStorage();
 
         explicit VirtualCore()
         :   _core_registers(),
@@ -129,7 +136,7 @@ namespace libtgvm::vm
     private:
         VirtualMemory _memory;
         std::unordered_map<cid_t, VirtualCore> _cores;
-        processor_registers _global_registers;
+        processor_registers_t _global_registers;
         std::unordered_map<opcode_description_t, std::function<vm_opcode_backed_callback_rf>> _opcodes;
 
         static constexpr cid_t _main_core_id = 0;
@@ -139,7 +146,7 @@ namespace libtgvm::vm
 
         VirtualMemory& getVirtualMemoryController();
 
-        processor_registers& getGlobalRegisters();
+        processor_registers_t& getGlobalRegisters();
 
         VirtualCore& getMainCore();
 

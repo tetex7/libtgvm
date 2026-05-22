@@ -158,4 +158,6 @@ namespace libtgvm
     static_assert((sizeof(qword_t) == sizeof(qword_segmented_view_t)), "tgvm qword segmented view size_mismatch");
 }
 
+namespace tgvm = libtgvm;
+
 #endif //TGVMTYPES_H

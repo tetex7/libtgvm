@@ -168,6 +168,7 @@ namespace libtgvm::vm
 
         bool isRangeValid(virtual_address_t addr, size_t size) const;
         bool isValidAddress(virtual_address_t address) const;
+        
 
         virtual ~VirtualMemory() = default;
     };

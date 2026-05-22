@@ -75,6 +75,7 @@ int main(int argc, char** argv) {
     std::vector<std::string> cpp_args;
 
     bool use_cpp = false;
+    bool cpp_stop = false;
 
 
     // -------------------------
@@ -86,7 +87,8 @@ int main(int argc, char** argv) {
         ("input,i", po::value<std::string>(&input_file)->required(), "Input .tgasm file")
         ("output,o", po::value<std::string>(&output_file)->required(), "Output .tgrom file")
         ("use-cpp,p", "Use GNU C preprocessor")
-        ("cpp-arg", po::value<std::vector<std::string>>(&cpp_args)->multitoken(), "Additional argument passed to cpp");
+        ("cpp-arg", po::value<std::vector<std::string>>(&cpp_args)->multitoken(), "Additional argument passed to cpp")
+        ("cpp-stop", "Stops after process");
 
     // Optional positional args: assembler input.tgasm output.tgrom
     po::positional_options_description pos;
@@ -119,6 +121,7 @@ int main(int argc, char** argv) {
     }
 
     use_cpp = vm.contains("use-cpp");
+    cpp_stop = vm.contains("cpp-stop");
 
     // -------------------------
     // Read input file
@@ -136,6 +139,11 @@ int main(int argc, char** argv) {
     if (use_cpp)
     {
         source = run_cpp(source, cpp_args);
+        if (cpp_stop)
+        {
+            std::println("{}", source);
+            return 0;
+        }
     }
 
     // -------------------------

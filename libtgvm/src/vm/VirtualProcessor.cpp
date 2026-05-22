@@ -200,6 +200,16 @@ namespace libtgvm::vm
         return  this->_core_register_stash;
     }
 
+    VirtualCoreLocalStorage& VirtualCore::getVirtualCoreLocalStorage() const
+    {
+        return const_cast<VirtualCoreLocalStorage&>(this->_core_local_storage);
+    }
+
+    VirtualCoreLocalStorage& VirtualCore::getVirtualCoreLocalStorage()
+    {
+        return this->_core_local_storage;
+    }
+
     VirtualCore::VirtualCore(
         const core_registers_t& core_registers,
         const std::stack<virtual_address_t>& return_stack,
@@ -237,7 +247,7 @@ namespace libtgvm::vm
     VirtualProcessor::VirtualProcessor(std::size_t mem_size)
     : _memory(mem_size), _cores(), _global_registers(), _opcodes(opcodes), _new_cid(0)
     {
-        std::memset(&_global_registers, 0, sizeof(processor_registers));
+        std::memset(&_global_registers, 0, sizeof(processor_registers_t));
         _cores.insert({_main_core_id, VirtualCore()});
 
         _cores[_main_core_id].getCoreRegisters().cev = 0;
@@ -254,7 +264,7 @@ namespace libtgvm::vm
         return _memory;
     }
 
-    processor_registers& VirtualProcessor::getGlobalRegisters()
+    processor_registers_t& VirtualProcessor::getGlobalRegisters()
     {
         return this->_global_registers;
     }

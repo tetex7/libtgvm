@@ -143,7 +143,7 @@ namespace libtgvm::vm
     };
 
     //Global registers for the processor
-    struct processor_registers
+    struct processor_registers_t
     {
         virtual_address_t ihp;   // Interrupt handler pointer (Use for errors and general purpose Interrupts)
         virtual_address_t schp;  // Syscall handler pointer

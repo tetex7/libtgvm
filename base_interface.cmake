@@ -19,7 +19,7 @@ include_guard(GLOBAL)
 add_library(base_interface INTERFACE)
 target_compile_features(base_interface INTERFACE
         c_std_99
-        cxx_std_23
+#        cxx_std_26
 )
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
@@ -33,4 +33,5 @@ if (CMAKE_C_COMPILER_ID MATCHES "Clang")
     message(STATUS "Disabling clang specific warnings")
 else ()
     target_compile_options(base_interface INTERFACE -Wno-multistatement-macros)
+    target_compile_options(base_interface INTERFACE $<$<COMPILE_LANGUAGE:CXX>:-freflection>)
 endif ()

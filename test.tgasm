@@ -62,9 +62,11 @@ main:
     ld64 a0, test_word
     call print_reg
 
-    mov a0, string
-    mov a1, string_len
-    call print
+    ;mov a0, string
+    ;mov a1, string_len
+    ;call print
+
+    PRINT(string, string_len)
 
     cmp string_len+1, rt0
     jnq l1
