@@ -42,7 +42,7 @@ namespace libtgvm::tgasm
         vm::virtual_address_t entry; // for future purposes
         flag_t custom_instructions;
         std::size_t codeLen;
-        std::size_t codeOffset;
+        std::size_t codeOffset; // Just in case we have arbitrary data between this Header and the code
     };
 }
 

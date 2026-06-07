@@ -564,6 +564,20 @@ namespace libtgvm::vm
                 0x21 // pop
             },
             pop_inst
+        },
+        {
+            {
+                0x64,
+                0x200 //inc64
+            },
+            [](VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction) -> bool {
+                if (instruction.desc.register_modified0 == processor_register_opcode_mods::IMM)
+                {
+                    return false;
+                }
+                set_reg_value(processor, thisCore, instruction.desc.register_modified0, get_reg_value(processor, thisCore, instruction.desc.register_modified1, 0)+1);
+                return true;
+            }
         }
     };
 }

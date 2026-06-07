@@ -288,48 +288,4 @@ struct std::hash<libtgvm::vm::instruction_opcode_description_t>
     }
 };
 
-/*#include <sstream>
-
-struct std::formatter<tgvm::vm::core_registers_t> : std::formatter<std::string> {
-    auto format(const tgvm::vm::core_registers_t& registers, std::format_context& ctx) const {
-        std::stringstream strs;
-
-        std::println(strs, "cev=0x{:X}", registers.cev);
-        std::println(strs, "ip=0x{:X}", registers.ip);
-        std::println(strs, "sbp=0x{:X}", registers.sbp);
-        std::println(strs, "sep=0x{:X}", registers.sep);
-        std::println(strs, "sidxp=0x{:X}", registers.sidxp);
-        std::println(strs, "");
-
-
-        for (std::size_t i = 0; i < 6; i++)
-        {
-            std::println(strs, "rt{}=0x{:X}", i, registers.rt_registers[i]);
-        }
-
-        std::println(strs, "");
-
-        for (std::size_t i = 0; i < 6; i++)
-        {
-            std::println(strs, "a{}=0x{:X}", i, registers.aregisters[i]);
-        }
-
-        std::println(strs, "");
-
-        for (std::size_t i = 0; i < 15; i++)
-        {
-            std::println(strs, "r{}=0x{:X}", i, registers.gregisters[i]);
-        }
-
-        std::println(strs, "");
-        std::println(strs, "sys=0x{:X}", registers.sys);
-        std::println(strs, "cpu_flags=0x{:X}", registers.cpu_flags);
-        std::println(strs, "lr=0x{:X}", registers.lr);
-
-        return std::formatter<std::string>::format(
-            strs.str(),
-            ctx
-        );
-    }
-};*/
 #endif //VM_REGISTERS_HPP

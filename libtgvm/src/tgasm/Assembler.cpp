@@ -75,6 +75,9 @@ void Assembler::init_mappings() {
     mnemonics["ld"] = {0x64, 0x2};
     mnemonics["st"] = {0x64, 0x3};
 
+    mnemonics["inc64"] = {0x64,0x200};
+    mnemonics["inc"] = {0x64,0x200};
+
 
     mnemonics["mov"] = {0x64, 0x488};
     mnemonics["ld64"] = {0x64, 0x2};
