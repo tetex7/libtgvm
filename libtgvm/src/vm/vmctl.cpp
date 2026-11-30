@@ -32,7 +32,7 @@ namespace libtgvm::vm
     working_word_t get_reg_value(VirtualProcessor& processor, VirtualCore& core, processor_register_opcode_mods reg, working_word_t imm);
     void set_reg_value(VirtualProcessor& processor, VirtualCore& core, processor_register_opcode_mods reg, working_word_t val);
 
-    bool vmctl_new_core(VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction)
+    static bool vmctl_new_core(VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction)
     {
         virtual_address_t ptr = thisCore.getCoreRegisters().a0;
 
@@ -40,7 +40,7 @@ namespace libtgvm::vm
         return true;
     }
 
-    bool vmctl_print(VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction)
+    static bool vmctl_print(VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction)
     {
         virtual_address_t strPtr = thisCore.getCoreRegisters().a0;
         working_word_t strLen = thisCore.getCoreRegisters().a1;
@@ -53,6 +53,7 @@ namespace libtgvm::vm
                 strPtr,
                 strLen
             );
+            return true;
         }
 
         std::vector<byte_t> string = std::vector<byte_t>(strLen);
@@ -76,7 +77,7 @@ namespace libtgvm::vm
         return true;
     }
 
-    bool vmctl_reg_print(VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction)
+    static bool vmctl_reg_print(VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction)
     {
         working_word_t reg = thisCore.getCoreRegisters().a0;
 

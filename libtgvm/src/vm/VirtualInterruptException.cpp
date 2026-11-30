@@ -22,21 +22,26 @@
 #include "libtgvm/vm/VirtualInterruptException.hpp"
 namespace libtgvm::vm
 {
-    VirtualInterruptException::VirtualInterruptException(const std::string& msg, register_t intNum) noexcept
-    : VirtualMachineException(msg), _intNum(intNum) {}
+    VirtualInterruptException::VirtualInterruptException(const std::string& msg, register_t intNum, bool error) noexcept
+    : VirtualMachineException(msg), _intNum(intNum), _is_error(error) {}
 
-    register_t VirtualInterruptException::getIntNum() const
+    register_t VirtualInterruptException::getIntNum() const noexcept
     {
         return _intNum;
     }
 
+    bool VirtualInterruptException::isError() const noexcept
+    {
+        return _is_error;
+    }
+
     VirtualSoftwareInterruptException::VirtualSoftwareInterruptException(const std::string& msg,
-        register_t intNum) noexcept
-    : VirtualInterruptException(msg, intNum){}
+                                                                         register_t intNum, bool error) noexcept
+    : VirtualInterruptException(msg, intNum, error){}
 
     VirtualHardwareInterruptException::VirtualHardwareInterruptException(const std::string& msg,
-        register_t intNum) noexcept
-    : VirtualInterruptException(msg, intNum){}
+        register_t intNum, bool error) noexcept
+    : VirtualInterruptException(msg, intNum, error){}
     /*core_registers_t VirtualInterruptException::getCoreReg() const
     {
         return _coreReg;

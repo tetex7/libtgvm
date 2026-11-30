@@ -55,9 +55,9 @@ include(base_interface.cmake)
 
 configure_file(
         ${CMAKE_CURRENT_SOURCE_DIR}/tgvm_config.h.in
-        ${CMAKE_CURRENT_BINARY_DIR}/include/libtgvm/tgvm_config.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/include/libtgvm/tgvm_config.h
 )
-
+include_directories(include)
 add_subdirectory(libtgvm)
 add_subdirectory(rttest)
 add_subdirectory(tgasm)

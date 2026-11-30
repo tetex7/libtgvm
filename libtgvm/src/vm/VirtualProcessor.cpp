@@ -57,6 +57,7 @@ namespace libtgvm::vm
         register_t a4,
         register_t a5)
     {
+        this->getCoreRegisterStash().push(this->getCoreRegisters());
         this->_core_registers.sys = sysNumber;
         this->_core_registers.a0 = this->_core_registers.ip; // the instruction pointer as an argument
         this->_core_registers.a1 = a1;
@@ -70,8 +71,10 @@ namespace libtgvm::vm
 
     void VirtualCore::run(VirtualProcessor& thisProcessor)
     {
+        //this->getCoreRegisters().setCpuFlag(privilege_flags::N);
         while (this->_core_state.load() != VirtualCoreState::HALTED)
         {
+            //std::println("p({})", this->getCoreRegisters().isCpuFlagSet(privilege_flags::P));
             if (this->_core_state.load() == VirtualCoreState::SUSPENDED)
             {
                 using std::literals::operator ""us;
@@ -81,6 +84,11 @@ namespace libtgvm::vm
             lock_type_t lock(_core_lock);
             try
             {
+                if ((++this->getCoreRegisters().rb1) == 0)
+                {
+                    throw VirtualHardwareInterruptException("rb1 roll over", UINT16_MAX, false);
+                }
+
                 if (this->_core_registers.isPrivilegeFlagSet(privilege_flags::N))
                     doNxStackChk();
 
@@ -128,7 +136,17 @@ namespace libtgvm::vm
                 {
                     if (const auto* interrupt = dynamic_cast<VirtualHardwareInterruptException*>(exception); interrupt != nullptr)
                     {
-                        std::println("exception occurred in core({}) (ip=0x{:X}) Triggering interrupt(ihp=0x{:X}, sys={})\n\twhat(): {}", this->_core_registers.core_id, this->_core_registers.ip, thisProcessor._global_registers.ihp, interrupt->getIntNum(), interrupt->what());
+                        if (interrupt->isError())
+                        {
+                            std::println(
+                                "exception occurred in core({}) (ip=0x{:X}) Triggering interrupt(ihp=0x{:X}, sys={})\n\twhat(): {}",
+                                this->_core_registers.core_id,
+                                this->_core_registers.ip,
+                                thisProcessor._global_registers.ihp,
+                                interrupt->getIntNum(),
+                                interrupt->what()
+                            );
+                        }
                         if (this->getCoreRegisters().isCpuFlagSet(cpu_flags::I))
                         {
                             vmInterrupt(
@@ -156,7 +174,7 @@ namespace libtgvm::vm
                             this->getCoreRegisters().lev = exception->getIntNum();
                         }
                     }
-                    return;
+                    continue;
                 }
                 //Let's degrade it down to a runtime exception
                 throw std::runtime_error(ex.what());

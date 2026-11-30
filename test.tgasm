@@ -1,23 +1,37 @@
 .org 0
 _start:
     mov ihp, interrupt_handler
+    mov schp, ssyst
+    //mov klim, kend
 
     // Let's set up the stack
     mov sbp, stack_start
     mov sep, stack_end
     mov sidxp, stack_start
 
-    call main
+    pfs 0, 0
+    jmp main
 
-    exit: // This is intentional so it can have the same address
     interrupt_handler:
-        endvm
+        cmp sys, 0xFFFF // rb1 roll over
+        jeq roll_over
 
+
+exit:   endvm
+        roll_over:
+            ld64 r0, ccount
+            inc64 r0
+            st64 ccount, r0
+            ret
+.align23
+ccount: .wword 0
 stack_start:
     .zero 8*10
 stack_end:
 .align23
-
+kend:
+    .db 0
+.align23
 
 ;The control number for printing null terminated strings
 #define VMCTL_PRINT 0
@@ -34,12 +48,18 @@ print:
     vmctl
     ret
 
+get_ccount:
+    ld64 rt0, ccount
+    ret
 
-// Assembler doesn't like what it expands to so this is a work in progress
-#define PRINT(str_ptr, str_len) \
-    mov a0, str_ptr \
-    mov a1, str_len \
-    call print
+.align23
+ssyst:
+sc0:      .pointer print_reg
+sc1:      .pointer print
+sc2:      .pointer exit
+sc3:      .pointer get_ccount
+sc_end:   .null_pointer
+.align23
 
 #undef VMCTL_PRINT
 #undef VMCTL_REG_PRINT
@@ -47,41 +67,48 @@ print:
 
 .align23
 main:
-
     // Let's test the stack
     push 0xABC
     pop r4
     push 0xFBC
 
     ld64 a0, test_word
-    //mul64 a0, 4, 4
-    call print_reg
+    mov sys, 0
+    syscall
+
+    mul64 a0, 4, 2
+    mov sys, 0
+    syscall
 
     ld64 r0, test_word
     inc64 r0
     inc64 r0
     st64 test_word, r0
     ld64 a0, test_word
-    call print_reg
+    mov sys, 0
+    syscall
 
     mov a0, string
     mov a1, string_len
-    call print
-
-    cmp string_len+1, rt0
-    jnq l1
+    mov sys, 1
+    syscall
 
     ld8 a0, test_byte
-    call print_reg
+    mov sys, 0
+    syscall
 
-    ret
-l1:
-    mov a0, string+1
-    mov a1, string_len-1
-    call print
-    ret
+    ry1:
+        mov sys, 3
+        syscall
 
+        mov a0, rt0
+        mov sys, 0
+        syscall
 
+        jmp ry1
+
+    mov sys, 2
+    syscall
 
 .align23
 string:

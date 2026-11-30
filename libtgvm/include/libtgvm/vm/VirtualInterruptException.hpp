@@ -37,18 +37,21 @@ namespace libtgvm::vm
         constexpr register_t VMCTL_ERROR = 5;
         constexpr register_t STACK_ACCESS_VIOLATION = 6;
         constexpr register_t REGISTER_ACCESS_VIOLATION = 7;
+        constexpr  register_t SYSCALL_TABLE_OVER_RUN = 8;
     }
 
     class TGVM_PUB_API_OPEN VirtualInterruptException : public VirtualMachineException
     {
     private:
         const register_t _intNum;
+        const bool _is_error;
         //const core_registers_t _coreReg;
     protected:
-        explicit VirtualInterruptException(const std::string& msg, register_t intNum) noexcept;
+        explicit VirtualInterruptException(const std::string& msg, register_t intNum, bool error = true) noexcept;
     public:
 
-        [[nodiscard]] register_t getIntNum() const;
+        [[nodiscard]] register_t getIntNum() const noexcept;
+        [[nodiscard]] bool isError() const noexcept;
         //[[nodiscard]] core_registers_t getCoreReg() const;
 
         ~VirtualInterruptException() override = default;
@@ -57,7 +60,7 @@ namespace libtgvm::vm
     class TGVM_PUB_API_OPEN VirtualSoftwareInterruptException final : public VirtualInterruptException
     {
     public:
-        explicit VirtualSoftwareInterruptException(const std::string& msg, register_t intNum) noexcept;
+        explicit VirtualSoftwareInterruptException(const std::string& msg, register_t intNum, bool error = true) noexcept;
 
         ~VirtualSoftwareInterruptException() override = default;
     };
@@ -65,7 +68,7 @@ namespace libtgvm::vm
     class TGVM_PUB_API_OPEN VirtualHardwareInterruptException final : public VirtualInterruptException
     {
     public:
-        explicit VirtualHardwareInterruptException(const std::string& msg, register_t intNum) noexcept;
+        explicit VirtualHardwareInterruptException(const std::string& msg, register_t intNum, bool error = true) noexcept;
 
         ~VirtualHardwareInterruptException() override = default;
     };

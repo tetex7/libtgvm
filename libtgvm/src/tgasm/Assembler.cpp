@@ -59,6 +59,8 @@ void Assembler::init_mappings() {
     mnemonics["ret"] = {0x01, 0x0152};
     mnemonics["endvm"] = {0x00, 0x0000};
     mnemonics["vmctl"] = {1, UINT16_MAX};
+    mnemonics["syscall"] = {1, UINT16_MAX-2};
+    mnemonics["pfs"] = {1, 440};
 
     mnemonics["pop"] = {0x64, 0x21};
     mnemonics["push"] = {0x64, 0x20};
@@ -93,8 +95,6 @@ void Assembler::init_mappings() {
     mnemonics["reteq"] =  {0x1, 0x1152};
     mnemonics["callnq"] = {0x1, 0x2151};
     mnemonics["retnq"] =  {0x1, 0x2152};
-
-
 }
 
 std::vector<Token> Assembler::tokenize(const std::string& source) {
@@ -451,13 +451,18 @@ bool Assembler::pass1(const std::vector<Token>& tokens) {
                     evaluate_expression(tokens, i);
                     current_address++;
                 }
-                else if (directive == "wword" || directive == "working_word" || directive == "vm_word" || directive == "qword")
+                else if (directive == "wword" || directive == "working_word" || directive == "vm_word" || directive == "qword" || directive == "pointer")
                 {
                     i++;
                     evaluate_expression(tokens, i);
                     current_address+=sizeof(vm::working_word_t);
                 }
-                else if (directive == "zero") {
+                else if (directive == "null_pointer")
+                {
+                    i++;
+                    current_address+=sizeof(vm::working_word_t);
+                }
+                else if (directive == "zero" || directive == "skip") {
                     i++;
                     current_address += evaluate_expression(tokens, i);
                 }
@@ -604,7 +609,7 @@ bool Assembler::pass2(const std::vector<Token>& tokens, std::vector<uint8_t>& ou
                     output.push_back(static_cast<uint8_t>(val));
                     current_address++;
                 }
-                else if (directive == "wword" || directive == "working_word" || directive == "vm_word" || directive == "qword")
+                else if (directive == "wword" || directive == "working_word" || directive == "vm_word" || directive == "qword" || directive == "pointer")
                 {
                     i++;
                     vm::working_word_t val = evaluate_expression(tokens, i);
@@ -615,7 +620,18 @@ bool Assembler::pass2(const std::vector<Token>& tokens, std::vector<uint8_t>& ou
                     for (int b = 0; b < 8; ++b) output.push_back((val >> (b * 8)) & 0xFF);
                     current_address+=sizeof(vm::working_word_t);
                 }
-                else if (directive == "zero")
+                else if (directive == "null_pointer")
+                {
+                    i++;
+                    vm::working_word_t val = UINT64_MAX;
+                    if (val > UINT64_MAX)
+                    {
+                        throw AssemblerDiagnosticErrorException("working word value out of range: " + std::to_string(val));
+                    }
+                    for (int b = 0; b < 8; ++b) output.push_back((val >> (b * 8)) & 0xFF);
+                    current_address+=sizeof(vm::working_word_t);
+                }
+                else if (directive == "zero" || directive == "skip")
                 {
                     i++;
                     uint64_t count = evaluate_expression(tokens, i);

@@ -30,6 +30,7 @@ namespace libtgvm::vm
 {
     bool corectl_inst(VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction);
     bool vmctl_inst(VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction);
+    bool syscall_inst(VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction);
 
     working_word_t get_reg_value(VirtualProcessor& processor, VirtualCore& core, processor_register_opcode_mods reg, working_word_t imm)
     {
@@ -233,6 +234,7 @@ namespace libtgvm::vm
             {
                 thisCore.getCoreRegisters().gregisters[i] = thisCore.getCoreRegisterStash().top().gregisters[i];
             }
+            thisCore.getCoreRegisters().sys = thisCore.getCoreRegisterStash().top().sys;
             thisCore.getCoreRegisterStash().pop();
         }
         else if (thisCore.getCoreRegisterStash().empty())
@@ -260,7 +262,7 @@ namespace libtgvm::vm
 
         if (a == b)
         {
-            call_inst(processor, thisCore, {
+            return call_inst(processor, thisCore, {
                 .desc = {
 
                     instruction.desc.opcode,
@@ -269,6 +271,32 @@ namespace libtgvm::vm
                 .immediate0 = address,
             });
         }
+        return true;
+    }
+
+    static bool pfs_inst(VirtualProcessor& processor, VirtualCore& thisCore, processor_instruction_t instruction)
+    {
+        auto pos = instruction.desc.register_modified0;
+        auto set = instruction.desc.register_modified1;
+        auto fpos = get_reg_value(processor, thisCore, pos, instruction.immediate0);
+        bool s = static_cast<bool>(get_reg_value(processor, thisCore, set, instruction.immediate1));
+
+        if (fpos >= 8)
+            return false;
+
+        std::println("{}", thisCore.getCoreRegisters().isPrivilegeFlagSet(privilege_flags::P));
+
+        if (s)
+        {
+            thisCore.getCoreRegisters().privilege_flags |= 1 << fpos;
+        }
+        else
+        {
+            thisCore.getCoreRegisters().privilege_flags &= ~(1 << fpos);
+        }
+
+        std::println("{}", thisCore.getCoreRegisters().isPrivilegeFlagSet(privilege_flags::P));
+
         return true;
     }
 
@@ -488,6 +516,13 @@ namespace libtgvm::vm
         },
         {
             {
+                1,
+                440
+            },
+            &pfs_inst
+        },
+        {
+            {
                 0x64,
                 0x488, // mov
             },
@@ -527,6 +562,13 @@ namespace libtgvm::vm
                 UINT16_MAX-1, // corectl
             },
             &corectl_inst
+        },
+        {
+            {
+                1,
+                UINT16_MAX-2
+            },
+            &syscall_inst
         },
         {
             {

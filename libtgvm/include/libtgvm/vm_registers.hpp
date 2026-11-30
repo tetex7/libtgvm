@@ -113,7 +113,7 @@ namespace libtgvm::vm
                 register_t r13;        // General purpose register13
                 register_t r14;        // General purpose register14
             };
-            std::array<register_t, 16> gregisters;  // Array index general purpose registers
+            std::array<register_t, 15> gregisters;  // Array index general purpose registers
         };
 
         register_t sys;        // A Register for syscall/interrupt numbers
