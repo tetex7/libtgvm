@@ -99,3 +99,4 @@ pri_notes.txt
 *.tgrom
 tgvm_config.h
 *.tgbin.tgsym
+/t.img
